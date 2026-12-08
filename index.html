@@ -295,8 +295,37 @@ async function wikiInfo(e){if(photoCache[e.sym])return photoCache[e.sym];try{let
 function fact(label,value){return `<div class="fact"><div class="k">${label}</div><div class="v">${value===undefined||value===null||value==='—'?'Нет надёжных данных':value}</div></div>`}
 async function selectElement(sym){let e=bySym[sym];if(!e)return;document.querySelectorAll('.element').forEach(b=>b.classList.toggle('selected',b.dataset.sym===sym));let info=await wikiInfo(e);let img=info.image?`<img class="detail-image" src="${info.image}" alt="Простое вещество: ${e.ru}" loading="lazy">`:`<div class="detail-image" style="display:grid;place-items:center;font-size:72px;font-weight:800;color:#a9c6e5">${e.sym}</div>`;$('elementDetail').innerHTML=`<div class="detail"><div>${img}<div class="note" style="margin-top:7px">${info.image?'Фотография из Wikipedia':'Фотография для этого элемента пока недоступна'}</div></div><div><div class="small-label">Элемент ${e.z} · ${e.type}</div><div class="detail-symbol">${e.sym}</div><h2 style="margin:0 0 12px">${e.ru}</h2><div class="facts">${fact('Атомный номер',e.z)}${fact('Относительная атомная масса',e.mass)}${fact('Группа',e.group||'f-блок')}${fact('Период',e.period)}${fact('Блок',e.cat==='lanth'||e.cat==='act'?'f':(e.group<=2?'s':e.group>=13?'p':'d'))}${fact('Класс',e.type)}${fact('Электроотрицательность (Полинг)',e.eneg)}${fact('Валентность (типичная)',e.valence)}${fact('Степени окисления',e.ox)}${fact('Электронная конфигурация',e.config)}${fact('Электроны по оболочкам',e.shells)}${fact('Электроны на внешнем уровне',e.valenceElectrons)}${fact('Плотность',e.density)}${fact('Температура плавления',e.mp)}${fact('Температура кипения',e.bp)}${fact('Состояние при ~20 °C',e.state)}</div><p class="detail-note">${elementNote(e)}</p>${info.extract?`<div class="section-title">Краткая справка</div><p class="detail-note">${info.extract.length>560?info.extract.slice(0,557)+'…':info.extract}</p>`:''}${e.z>=104?'<p class="note" style="margin-top:8px">Электронная конфигурация и многие свойства сверхтяжёлых элементов рассчитаны теоретически: экспериментальных данных очень мало.</p>':''}</div></div>`;}
 function bindElementButtons(){document.querySelectorAll('.element').forEach(b=>{b.addEventListener('mouseenter',async ev=>{let e=bySym[b.dataset.sym],token=++hoverToken;tooltip.querySelector('.tipname').textContent=`${e.ru} (${e.sym})`;tooltip.querySelector('.tipmeta').textContent=`№ ${e.z} · группа ${e.group||'f-блок'} · период ${e.period}\nAr = ${e.mass}\nВалентность: ${e.valence}\nЭлектроны по оболочкам: ${e.shells}`;tipImg.src='';tooltip.classList.add('show');let x=Math.min(ev.clientX+14,innerWidth-285),y=Math.min(ev.clientY+14,innerHeight-115);tooltip.style.left=Math.max(8,x)+'px';tooltip.style.top=Math.max(8,y)+'px';let info=await wikiInfo(e);if(token===hoverToken&&info.image)tipImg.src=info.image;});b.addEventListener('mousemove',ev=>{let x=Math.min(ev.clientX+14,innerWidth-285),y=Math.min(ev.clientY+14,innerHeight-115);tooltip.style.left=Math.max(8,x)+'px';tooltip.style.top=Math.max(8,y)+'px'});b.addEventListener('mouseleave',()=>{hoverToken++;tooltip.classList.remove('show')});b.addEventListener('click',()=>selectElement(b.dataset.sym));});}
-$('elementSearch').addEventListener('input',applyElementFilters);$('clearSearch').addEventListener('click',()=>{$('elementSearch').value='';setFamily('all');applyElementFilters();});
+// Фильтрация элементов: подсвечиваем совпадения, не перестраивая координатную сетку.
+let activeFamily='all';
+const familyMembers={
+  alkali:groups.alkali, alkaline:groups.alkaline, lanth:groups.lanth, act:groups.act,
+  noble:groups.noble, halogen:groups.halogen, metalloid:groups.metalloid,
+  nonmetal:groups.nonmetal, post:groups.post,
+  transition:new Set(elements.filter(e=>e.cat==='transition').map(e=>e.sym)),
+  chalcogen:new Set(['O','S','Se','Te','Po']),
+  pnictogen:new Set(['N','P','As','Sb','Bi','Mc'])
+};
+function setFamily(family){
+  activeFamily=family;
+  document.querySelectorAll('.family-filter').forEach(b=>b.classList.toggle('active',b.dataset.family===family));
+  applyElementFilters();
+}
+function applyElementFilters(){
+  const q=($('elementSearch')?.value||'').trim().toLocaleLowerCase('ru');
+  document.querySelectorAll('.element').forEach(b=>{
+    const e=bySym[b.dataset.sym]; if(!e)return;
+    const matchesSearch=!q||[e.sym,e.ru,e.en,String(e.z)].some(v=>String(v).toLocaleLowerCase('ru').includes(q));
+    const set=familyMembers[activeFamily];
+    const matchesFamily=activeFamily==='all'||!!set?.has(e.sym);
+    b.classList.toggle('search-dimmed',!matchesSearch);
+    b.classList.toggle('dimmed',!matchesFamily);
+  });
+}
+document.querySelectorAll('.family-filter').forEach(b=>b.addEventListener('click',()=>setFamily(b.dataset.family)));
+$('elementSearch').addEventListener('input',applyElementFilters);
+$('clearSearch').addEventListener('click',()=>{$('elementSearch').value='';setFamily('all');applyElementFilters();});
 renderPeriodic();
+applyElementFilters();
 
 $('balanceBtn').click();
 </script>
